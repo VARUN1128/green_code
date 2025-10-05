@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Green Code Analyzer Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f8fafc;
+            min-height: 100vh;
+            color: #1e293b;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .header {
+            background: white;
+            border-radius: 12px;
+            padding: 32px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e2e8f0;
+        }
+
+        .header h1 {
+            color: #0f172a;
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header p {
+            color: #64748b;
+            font-size: 1rem;
+            font-weight: 400;
+        }
+
+        .file-selector {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e2e8f0;
+        }
+
+        .file-selector h3 {
+            color: #0f172a;
+            margin-bottom: 16px;
+            font-size: 1.125rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .file-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .file-item {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: left;
+        }
+
+        .file-item:hover {
+            border-color: #3b82f6;
+            background: #f1f5f9;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .file-item.selected {
+            border-color: #3b82f6;
+            background: #eff6ff;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .file-name {
+            font-weight: 500;
+            color: #0f172a;
+            margin-bottom: 4px;
+            font-size: 0.875rem;
+        }
+
+        .file-size {
+            color: #64748b;
+            font-size: 0.75rem;
+        }
+
+        .analyze-btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .analyze-btn:hover:not(:disabled) {
+            background: #2563eb;
+            box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2);
+        }
+
+        .analyze-btn:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .results {
+            display: none;
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e2e8f0;
+        }
+
+        .results.show {
+            display: block;
+        }
+
+        .results h2 {
+            color: #0f172a;
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .results p {
+            color: #64748b;
+            margin-bottom: 24px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .metric-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .metric-card.high-impact {
+            border-left: 4px solid #ef4444;
+        }
+
+        .metric-card.medium-impact {
+            border-left: 4px solid #f59e0b;
+        }
+
+        .metric-card.low-impact {
+            border-left: 4px solid #10b981;
+        }
+
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+            color: #0f172a;
+        }
+
+        .metric-label {
+            font-size: 0.875rem;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .carbon-section {
+            background: #0f172a;
+            color: white;
+            padding: 24px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+        }
+
+        .carbon-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .carbon-metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        .carbon-metric {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 16px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .carbon-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .carbon-metric div:last-child {
+            font-size: 0.875rem;
+            color: #94a3b8;
+        }
+
+        .suggestions {
+            margin-top: 24px;
+        }
+
+        .suggestions h3 {
+            color: #0f172a;
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .suggestion-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #3b82f6;
+            padding: 20px;
+            margin-bottom: 16px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .suggestion-category {
+            color: #0f172a;
+            font-weight: 600;
+            font-size: 1rem;
+            margin-bottom: 8px;
+        }
+
+        .suggestion-description {
+            color: #64748b;
+            margin-bottom: 12px;
+            line-height: 1.6;
+        }
+
+        .suggestion-impact {
+            color: #3b82f6;
+            font-weight: 500;
+            margin-bottom: 16px;
+            font-size: 0.875rem;
+        }
+
+        .suggestion-code {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 16px;
+            border-radius: 8px;
+            font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+            font-size: 0.875rem;
+            white-space: pre-wrap;
+            overflow-x: auto;
+            border: 1px solid #334155;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #64748b;
+        }
+
+        .spinner {
+            border: 3px solid #e2e8f0;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #fef2f2;
+            color: #dc2626;
+            padding: 16px;
+            border-radius: 8px;
+            margin: 16px 0;
+            border: 1px solid #fecaca;
+            font-size: 0.875rem;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            margin: 24px 0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e2e8f0;
+        }
+
+        .chart-title {
+            color: #0f172a;
+            font-size: 1.125rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 16px;
+            }
+            
+            .metrics-grid {
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                gap: 12px;
+            }
+            
+            .carbon-metrics {
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                gap: 12px;
+            }
+            
+            .file-list {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-leaf"></i> Green Code Analyzer Dashboard</h1>
+            <p>Analyze your Python code for eco-friendly optimizations and performance improvements</p>
+        </div>
+
+        <div class="file-selector">
+            <h3><i class="fas fa-file-code"></i> Select a Python file to analyze</h3>
+            <div class="file-list" id="fileList">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading available files...
+                </div>
+            </div>
+            <button class="analyze-btn" id="analyzeBtn" disabled>
+                <i class="fas fa-search"></i> Analyze Selected File
+            </button>
+        </div>
+
+        <div class="results" id="results">
+            <div class="loading" id="loadingResults">
+                <div class="spinner"></div>
+                Analyzing code...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        let analysisData = null;
+
+        // Load available files
+        async function loadFiles() {
+            try {
+                const response = await fetch('/files');
+                const files = await response.json();
+                
+                const fileList = document.getElementById('fileList');
+                fileList.innerHTML = '';
+                
+                files.forEach(file => {
+                    const fileItem = document.createElement('div');
+                    fileItem.className = 'file-item';
+                    fileItem.innerHTML = `
+                        <div class="file-name">${file.name}</div>
+                        <div class="file-size">${file.size_mb} MB</div>
+                    `;
+                    fileItem.onclick = () => selectFile(file);
+                    fileList.appendChild(fileItem);
+                });
+            } catch (error) {
+                document.getElementById('fileList').innerHTML = 
+                    '<div class="error">Error loading files: ' + error.message + '</div>';
+            }
+        }
+
+        function selectFile(file) {
+            // Remove previous selection
+            document.querySelectorAll('.file-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            
+            // Add selection to clicked item
+            event.target.closest('.file-item').classList.add('selected');
+            
+            selectedFile = file;
+            document.getElementById('analyzeBtn').disabled = false;
+        }
+
+        async function analyzeFile() {
+            if (!selectedFile) return;
+            
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.classList.add('show');
+            resultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Analyzing code...</div>';
+            
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ file_path: selectedFile.path })
+                });
+                
+                const data = await response.json();
+                
+                if (data.error) {
+                    resultsDiv.innerHTML = `<div class="error">Error: ${data.error}</div>`;
+                    return;
+                }
+                
+                analysisData = data;
+                displayResults(data);
+            } catch (error) {
+                resultsDiv.innerHTML = `<div class="error">Error analyzing file: ${error.message}</div>`;
+            }
+        }
+
+        function displayResults(data) {
+            const resultsDiv = document.getElementById('results');
+            
+            resultsDiv.innerHTML = `
+                <h2><i class="fas fa-chart-line"></i> Analysis Results for ${data.file_name}</h2>
+                <p><strong>Analysis Time:</strong> ${data.analysis_time}</p>
+                
+                <div class="metrics-grid">
+                    <div class="metric-card ${data.metrics.loops > 10 ? 'high-impact' : data.metrics.loops > 5 ? 'medium-impact' : 'low-impact'}">
+                        <div class="metric-value">${data.metrics.loops}</div>
+                        <div class="metric-label">Loops</div>
+                    </div>
+                    <div class="metric-card ${data.metrics.nested_loops > 3 ? 'high-impact' : data.metrics.nested_loops > 1 ? 'medium-impact' : 'low-impact'}">
+                        <div class="metric-value">${data.metrics.nested_loops}</div>
+                        <div class="metric-label">Nested Loops</div>
+                    </div>
+                    <div class="metric-card ${data.metrics.function_calls > 100 ? 'high-impact' : data.metrics.function_calls > 50 ? 'medium-impact' : 'low-impact'}">
+                        <div class="metric-value">${data.metrics.function_calls}</div>
+                        <div class="metric-label">Function Calls</div>
+                    </div>
+                    <div class="metric-card ${data.metrics.unused_imports > 5 ? 'high-impact' : data.metrics.unused_imports > 2 ? 'medium-impact' : 'low-impact'}">
+                        <div class="metric-value">${data.metrics.unused_imports}</div>
+                        <div class="metric-label">Unused Imports</div>
+                    </div>
+                    <div class="metric-card ${data.metrics.total_lines > 500 ? 'high-impact' : data.metrics.total_lines > 200 ? 'medium-impact' : 'low-impact'}">
+                        <div class="metric-value">${data.metrics.total_lines}</div>
+                        <div class="metric-label">Total Lines</div>
+                    </div>
+                    <div class="metric-card ${data.metrics.has_recursion ? 'high-impact' : 'low-impact'}">
+                        <div class="metric-value">${data.metrics.has_recursion ? 'Yes' : 'No'}</div>
+                        <div class="metric-label">Recursion</div>
+                    </div>
+                </div>
+
+                <div class="carbon-section">
+                    <div class="carbon-title"><i class="fas fa-leaf"></i> Carbon Footprint Analysis</div>
+                    <div class="carbon-metrics">
+                        <div class="carbon-metric">
+                            <div class="carbon-value">${(data.carbon_analysis.current_carbon_kg * 1000).toFixed(3)}g</div>
+                            <div>Current CO₂</div>
+                        </div>
+                        <div class="carbon-metric">
+                            <div class="carbon-value">${(data.carbon_analysis.improved_carbon_kg * 1000).toFixed(3)}g</div>
+                            <div>Improved CO₂</div>
+                        </div>
+                        <div class="carbon-metric">
+                            <div class="carbon-value">${(data.carbon_analysis.savings_kg * 1000).toFixed(3)}g</div>
+                            <div>Potential Savings</div>
+                        </div>
+                        <div class="carbon-metric">
+                            <div class="carbon-value">${data.carbon_analysis.savings_percentage.toFixed(1)}%</div>
+                            <div>Improvement</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <div class="chart-title">Code Metrics Overview</div>
+                    <canvas id="metricsChart" width="400" height="200"></canvas>
+                </div>
+
+                <div class="suggestions">
+                    <h3><i class="fas fa-lightbulb"></i> Optimization Suggestions</h3>
+                    ${data.suggestions.map((suggestion, index) => `
+                        <div class="suggestion-card">
+                            <div class="suggestion-category">${index + 1}. ${suggestion.category}</div>
+                            <div class="suggestion-description">${suggestion.description}</div>
+                            <div class="suggestion-impact">Impact: ${suggestion.impact}</div>
+                            <div class="suggestion-code">${suggestion.code_example}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            
+            // Create charts
+            createMetricsChart(data.metrics);
+        }
+
+        function createMetricsChart(metrics) {
+            const ctx = document.getElementById('metricsChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Loops', 'Nested Loops', 'Function Calls', 'List Comprehensions', 'Generator Expressions'],
+                    datasets: [{
+                        data: [
+                            metrics.loops,
+                            metrics.nested_loops,
+                            metrics.function_calls,
+                            metrics.list_comprehensions,
+                            metrics.generator_expressions
+                        ],
+                        backgroundColor: [
+                            '#ef4444',
+                            '#3b82f6',
+                            '#10b981',
+                            '#f59e0b',
+                            '#8b5cf6'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // Event listeners
+        document.getElementById('analyzeBtn').onclick = analyzeFile;
+
+        // Load files on page load
+        loadFiles();
+    </script>
+</body>
+</html>
